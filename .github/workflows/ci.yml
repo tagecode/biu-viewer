@@ -42,5 +42,11 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
+      - name: Clippy UI test support
+        run: cargo clippy --locked -p biuviewer-ui --features test-support --all-targets -- -D warnings
+
       - name: Test
         run: cargo test --workspace
+
+      - name: Test UI with test support
+        run: cargo test --locked -p biuviewer-ui --features test-support

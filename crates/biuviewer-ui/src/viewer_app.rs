@@ -1230,8 +1230,7 @@ impl ViewerApp {
 
         self.request_visible_thumbnails(cx);
 
-        let mut root = div()
-            .id("viewer-root")
+        let mut root = observe!(div().id("viewer-root"))
             .flex()
             .flex_col()
             .size_full()
@@ -1263,7 +1262,7 @@ impl ViewerApp {
     }
 
     fn render_banner(&self, message: String, cx: &mut Context<Self>) -> AnyElement {
-        div()
+        observe!(div().id("banner"))
             .w_full()
             .h(px(30.0))
             .flex()
@@ -1274,8 +1273,7 @@ impl ViewerApp {
             .text_size(px(13.0))
             .child(message)
             .child(
-                div()
-                    .id("banner-close")
+                observe!(div().id("banner-close"))
                     .px(px(8.0))
                     .cursor_pointer()
                     .hover(|style| style.bg(theme::PANEL_HOVER))
@@ -1306,7 +1304,7 @@ impl ViewerApp {
             CursorStyle::Arrow
         };
 
-        let mut area = div()
+        let mut area = observe!(div().id("image-area"))
             .relative()
             .flex_1()
             .w_full()
@@ -1395,7 +1393,7 @@ impl ViewerApp {
     }
 
     fn centered_notice(&self, title: &'static str, detail: Option<&str>) -> AnyElement {
-        let mut card = div()
+        let mut card = observe!(div().id("centered-notice"))
             .absolute()
             .top(px(0.0))
             .left(px(0.0))
@@ -1431,7 +1429,7 @@ impl ViewerApp {
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
 
-        let mut card = div()
+        let mut card = observe!(div().id("error-card"))
             .absolute()
             .top(px(0.0))
             .left(px(0.0))
@@ -1725,5 +1723,168 @@ mod tests {
         assert_eq!(stepped_frame_index(4, 5, 1), 4);
         assert_eq!(stepped_frame_index(3, 5, 1), 4);
         assert_eq!(stepped_frame_index(2, 0, 1), 0);
+    }
+}
+
+/// 需要 `test-support` 的 headless UI 测试。
+///
+/// 用真实窗口、真实点击和真实键盘事件驱动 `ViewerApp`，只把文件对话框替换成
+/// `NoopFileDialog`；图片仍走磁盘和后台解码，因此能覆盖 UI 到解码的整条链路。
+#[cfg(all(test, feature = "test-support"))]
+mod ui_tests {
+    use super::ViewerApp;
+    use biuviewer_core::{AppConfig, NoopFileDialog, ScaleMode};
+    use gpui_kit::test::{TestAppContextExt, TestWindowExt};
+    use gpui_kit::{
+        px, size, AnyWindowHandle, AppContext, Bounds, ElementId, Entity, TestAppContext,
+        WindowBounds, WindowOptions,
+    };
+    use std::fs;
+    use std::path::PathBuf;
+    use std::sync::{Arc, Mutex};
+    use std::time::Duration;
+
+    fn open_app(
+        cx: &mut TestAppContext,
+        initial: Option<PathBuf>,
+    ) -> (AnyWindowHandle, Entity<ViewerApp>) {
+        cx.update(gpui_kit::init);
+        cx.update(|cx| {
+            let (handle, app) = gpui_kit::open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds {
+                        origin: Default::default(),
+                        size: size(px(960.0), px(640.0)),
+                    })),
+                    ..Default::default()
+                },
+                cx,
+                move |_, cx| {
+                    cx.new(|cx| {
+                        ViewerApp::new(
+                            Arc::new(NoopFileDialog),
+                            initial,
+                            Arc::new(Mutex::new(Vec::new())),
+                            AppConfig::default(),
+                            cx,
+                        )
+                    })
+                },
+            )
+            .expect("test window should open");
+            (handle, app)
+        })
+    }
+
+    fn image_dir(name: &str, count: usize) -> PathBuf {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/tmp/ui-tests")
+            .join(format!("{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("create test image dir");
+        for index in 0..count {
+            let path = dir.join(format!("{}.png", (b'a' + index as u8) as char));
+            image::RgbaImage::from_pixel(8, 8, image::Rgba([index as u8 * 40, 0, 0, 255]))
+                .save(&path)
+                .expect("save test png");
+        }
+        dir
+    }
+
+    #[gpui_kit::test]
+    fn toolbar_buttons_and_thumbnails_change_the_current_image(cx: &mut TestAppContext) {
+        let dir = image_dir("navigation", 3);
+        let (handle, app) = open_app(cx, Some(dir.clone()));
+
+        cx.update_window(handle, |_, window, cx| {
+            window.render_frame(cx);
+            assert!(window.find("viewer-root").visible());
+            assert!(window.find("tb-next").visible());
+            assert_eq!(app.read(cx).current_file_name().as_deref(), Some("a.png"));
+
+            window.click("tb-next", cx);
+            assert_eq!(app.read(cx).current_file_name().as_deref(), Some("b.png"));
+
+            window.click("tb-prev", cx);
+            assert_eq!(app.read(cx).current_file_name().as_deref(), Some("a.png"));
+
+            window.click(ElementId::named_usize("thumb", 2), cx);
+            assert_eq!(app.read(cx).current_file_name().as_deref(), Some("c.png"));
+        })
+        .expect("test window should stay open");
+
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[gpui_kit::test]
+    fn startup_empty_folder_shows_welcome_and_selection_shows_notice(cx: &mut TestAppContext) {
+        let dir = image_dir("empty-startup", 0);
+        let (handle, app) = open_app(cx, Some(dir.clone()));
+
+        cx.update_window(handle, |_, window, cx| {
+            window.render_frame(cx);
+            assert!(app.read(cx).empty_folder.is_none());
+            assert!(app.read(cx).banner.is_none());
+            assert!(window.find("viewer-root").visible());
+
+            app.update(cx, |app, cx| {
+                app.starting_up = false;
+                app.open_path(dir.clone(), cx);
+            });
+
+            window.render_frame(cx);
+            assert_eq!(app.read(cx).empty_folder.as_deref(), Some(dir.as_path()));
+            assert!(window.find("centered-notice").visible());
+        })
+        .expect("test window should stay open");
+
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[gpui_kit::test]
+    fn unsupported_file_shows_a_banner(cx: &mut TestAppContext) {
+        let dir = image_dir("unsupported", 1);
+        let notes = dir.join("notes.txt");
+        fs::write(&notes, b"not an image").expect("write notes");
+
+        let (handle, app) = open_app(cx, None);
+        cx.update_window(handle, |_, window, cx| {
+            window.render_frame(cx);
+            app.update(cx, |app, cx| app.open_path(notes.clone(), cx));
+            window.render_frame(cx);
+            let banner = app.read(cx).banner.as_deref().unwrap_or_default();
+            assert!(
+                banner.contains("不支持的格式"),
+                "unexpected banner: {banner}"
+            );
+            assert!(window.find("banner").visible());
+        })
+        .expect("test window should stay open");
+
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[gpui_kit::test]
+    async fn loaded_image_can_be_rotated_and_zoomed(cx: &mut TestAppContext) {
+        let dir = image_dir("loaded", 1);
+        let (handle, app) = open_app(cx, Some(dir.clone()));
+
+        let observed = app.clone();
+        cx.wait_for(handle, Duration::from_secs(10), move |_, cx| {
+            observed.read(cx).loaded.is_some()
+        })
+        .await;
+
+        cx.update_window(handle, |_, window, cx| {
+            window.click("tb-rotate-cw", cx);
+            assert_eq!(app.read(cx).transform.quarter_turns_cw, 1);
+
+            window.click("tb-zoom-in", cx);
+            assert!(matches!(app.read(cx).view.mode, ScaleMode::Custom));
+            assert!(app.read(cx).view.scale > 1.0);
+        })
+        .expect("test window should stay open");
+
+        let _ = fs::remove_dir_all(dir);
     }
 }

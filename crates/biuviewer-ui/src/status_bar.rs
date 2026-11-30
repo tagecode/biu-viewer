@@ -1,6 +1,6 @@
 //! 底部状态栏：文件名、尺寸与帧信息。
 
-use gpui_kit::{div, px, AnyElement, IntoElement, ParentElement, Styled};
+use gpui_kit::{div, px, AnyElement, InteractiveElement, IntoElement, ParentElement, Styled};
 
 use crate::theme;
 use crate::viewer_app::ViewerApp;
@@ -24,7 +24,7 @@ impl ViewerApp {
             "—".to_string()
         };
 
-        let mut right = div()
+        let mut right = observe!(div().id("status-right"))
             .flex()
             .items_center()
             .gap(px(12.0))
@@ -37,7 +37,7 @@ impl ViewerApp {
             }
         }
 
-        div()
+        observe!(div().id("status-bar"))
             .flex()
             .items_center()
             .justify_between()
@@ -50,7 +50,10 @@ impl ViewerApp {
             .border_color(theme::BORDER)
             .text_size(px(11.0))
             .text_color(theme::MUTED)
-            .child(div().overflow_hidden().child(file_name))
+            .child(observe!(div()
+                .id("status-file")
+                .overflow_hidden()
+                .child(file_name)))
             .child(right)
             .into_any_element()
     }

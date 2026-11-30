@@ -11,6 +11,10 @@ description = "博览 BiuViewer"
 name = "biuviewer"
 path = "src/main.rs"
 
+[features]
+# 转发给界面层；主程序本身没有 UI 测试，保持特性名一致便于 `cargo test -p biuviewer --features test-support`。
+test-support = ["biuviewer-ui/test-support"]
+
 [dependencies]
 biuviewer-core.workspace = true
 biuviewer-ui.workspace = true

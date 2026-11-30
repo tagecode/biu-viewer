@@ -7,6 +7,10 @@ publish.workspace = true
 license.workspace = true
 description = "博览的 GPUI 界面"
 
+[features]
+# 仅测试构建启用：暴露 gpui-kit 的 headless UI 测试工具与元素观察能力。
+test-support = ["gpui-kit/test-support"]
+
 [dependencies]
 biuviewer-core.workspace = true
 biuviewer-decoder.workspace = true

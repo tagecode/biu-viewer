@@ -39,8 +39,7 @@ impl ViewerApp {
         // 对话框未返回前禁用「打开 / 文件夹」，与 `ViewerApp::begin_dialog` 的守卫保持一致。
         let can_open = !self.dialog_in_flight;
 
-        let mut bar = div()
-            .id("toolbar")
+        let mut bar = observe!(div().id("toolbar"))
             .flex()
             .flex_row()
             .items_center()
@@ -143,14 +142,12 @@ impl ViewerApp {
                 cx,
                 |this, _window, cx| this.zoom_out(cx),
             ))
-            .child(
-                div()
-                    .id("tb-zoom-label")
-                    .min_w(px(78.0))
-                    .text_size(px(12.0))
-                    .text_color(theme::MUTED)
-                    .child(zoom_label),
-            )
+            .child(observe!(div()
+                .id("tb-zoom-label")
+                .min_w(px(78.0))
+                .text_size(px(12.0))
+                .text_color(theme::MUTED)
+                .child(zoom_label)))
             .child(Self::tool_button(
                 "tb-zoom-in",
                 "+",
@@ -247,8 +244,7 @@ impl ViewerApp {
         on_click: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static,
     ) -> AnyElement {
         let text_color = if enabled { theme::TEXT } else { theme::MUTED };
-        let mut button = div()
-            .id(id)
+        let mut button = observe!(div().id(id))
             .flex()
             .items_center()
             .justify_center()

@@ -15,8 +15,7 @@ impl ViewerApp {
         let current = self.current_index();
         let item = THUMBNAIL_BOX + THUMBNAIL_GAP;
 
-        let mut row = div()
-            .id("thumb-row")
+        let mut row = observe!(div().id("thumb-row"))
             .flex()
             .flex_row()
             .items_center()
@@ -35,8 +34,7 @@ impl ViewerApp {
                 .unwrap_or_else(|| "…".to_string());
             let selected = index == current;
 
-            let mut cell = div()
-                .id(ElementId::named_usize("thumb", index))
+            let mut cell = observe!(div().id(ElementId::named_usize("thumb", index)))
                 .flex()
                 .items_center()
                 .justify_center()
@@ -81,8 +79,7 @@ impl ViewerApp {
             );
         }
 
-        div()
-            .id("thumb-strip")
+        observe!(div().id("thumb-strip"))
             .flex()
             .h(px(THUMBNAIL_STRIP_HEIGHT))
             .flex_shrink_0()
