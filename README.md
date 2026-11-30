@@ -73,6 +73,17 @@ cargo build --release
 ./scripts/bundle-linux.sh    # Linux tar.gz
 ```
 
+## 开发与测试
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo test -p biuviewer-ui --features test-support
+```
+
+后一条命令启用 `gpui-kit` 的 headless `test-support`，用真实窗口、点击与键盘事件驱动界面；测试会创建临时图片并走完整解码链路。
+
 ## 性能
 
 基准数据与测试方法见 [docs/benchmark.md](docs/benchmark.md)：
