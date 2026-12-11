@@ -34,10 +34,11 @@
 - `cargo clippy --offline --workspace --all-targets -- -D warnings` 通过。
 - `cargo fmt --all -- --check` 通过。
 - CI 三平台构建通过。
+- Windows 10 22H2 实机验收 17/17（2026-12-12）：启动到首图 1.01 s、10 MB 解码 13.3 ms、翻页 6.2–16.9 ms、空闲 81–99 MB；12 MP 冷解码 130.5 ms 与 macOS 的 130.3 ms 一致，属解码上限。详见 `docs/acceptance.md`「Windows 实机验收（0.2.0）」。
 
 ### 已知限制
 
-- macOS 与 Linux 的 0.2.0 发布产物尚未完成实机验收；Linux 仍待真实桌面执行第 1–16 项。
+- Linux 的 0.2.0 发布产物尚未完成实机验收，仍待在真实桌面执行第 1–16 项（macOS 2026-11-21、Windows 2026-12-12 已完成 17/17）。
 - AVIF 没有内嵌 `thmb` 时仍需完整解码后缩小。
 - HEIC/AVIF 的 EXIF 方向未单独处理，`irot`/`imir` 交由解码器处理。
 - 当前未做代码签名；Windows SmartScreen、macOS Gatekeeper 首次运行提示仍存在。
