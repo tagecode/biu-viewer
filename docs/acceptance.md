@@ -17,7 +17,7 @@
 
 | 平台 | 0.2.0 状态 | 说明 |
 | :--- | :--- | :--- |
-| macOS | ✅ 实机 17/17 通过 | 2026-11-21 在 macOS 26.5.1 实机跑完 17 项并补测性能（翻页中位 10.2 ms、GIF 12.27 fps）；实机发现的「窗口尺寸每次重启 +32 pt」缺陷已修复，并为旧配置加了一次性迁移，详见「macOS 实机验收（0.2.0）」 |
+| macOS | ✅ 实机 17/17 通过 | 2026-11-21 在 macOS 26.5.1 实机跑完 17 项并补测性能（翻页中位 10.2 ms、GIF 12.27 fps）；实机发现的「窗口尺寸每次重启 +32 pt」缺陷已修复，并为旧配置加了一次性迁移，详见「macOS 实机验收（0.2.0）」。2026-12-12 本地重建 universal 并完成 arm64 切片静态校验（lipo/签名/字节一致性，见文末），未在 Apple Silicon 实机运行 |
 | Windows | ✅ 实机 17/17 通过 | 2026-12-12 在 Windows 10 22H2 实机跑完 17 项并补测性能（启动到首图 1.01 s、翻页 6.2–16.9 ms、10 MB 解码 13.3 ms、空闲 81–99 MB）；12 MP 冷解码 130.5 ms 与 macOS 0.2.0 的 130.3 ms 一致，属解码上限；详见「Windows 实机验收（0.2.0）」 |
 | Linux | ⚠️ 实机两轮（X11：14 PASS / 2 PARTIAL / 1 环境阻塞；Wayland：15 PASS / 2 PARTIAL） | 2026-12-12 在 Ubuntu 22.04.5 GNOME 42.9 桌面完成 X11（Xwayland `:0`）与 Wayland 两轮。X11：第 12、16 项 PARTIAL（llvmpipe GIF 帧率 252.6–349.8 ms/帧、启动到首图 3.93 s），第 2 项因本机拖拽源不可用记环境阻塞；Wayland：第 12、15 项 PARTIAL（GIF 帧率中位 472.56 ms、RSS 含 llvmpipe 软件渲染缓冲），其余 15 项 PASS（含原生 DnD、全屏、HEIC/AVIF、配置持久化、空文件夹提示）；两轮均未见崩溃或功能缺失证据。关键数字：翻页 `input-to-frame` 中位 6.6 ms（X11）/3.4 ms（Wayland），空闲 RSS 156.3/151.9 MB；产物为本地 release 构建 + bundle（SHA256 见下节）。证据 `target/accept-linux/x11/`、`target/accept-linux/wayland/`，详见「Linux 实机验收（0.2.0）」 |
 
@@ -147,11 +147,25 @@ Windows `v0.1.2` 上同样三种场景：截断 PNG 与 `icacls` 拒绝访问的
 | 14 | ✅ | 截断 PNG 显示「文件已损坏，无法读取：unexpected end of file」卡片；`chmod 000` PNG 显示「没有权限访问：Permission denied (os error 13)」；`.txt` 启动显示「不支持的格式」提示条、工具栏置灰，均不崩溃 |
 | 15 | ✅ | 1000 张翻页：打开后空闲 RSS 77.8 MB（< 200 MB），100/200/300/576/1000 张时为 141/211/281/474/642 MB，随 512 MB 缓存预算收敛不再无限增长；回到第 1 张 RSS 未回落但也不再增长 |
 | 16 | ✅ | 1000 张启动到窗口 1.15–1.49 s、再过 0.2 s 出首图（< 3 s）；10 MB PNG 解码 20.7 ms（< 1 s）；翻页（缓存命中，n=29）中位 10.2 ms、p90 14.9 ms、最大 15.8 ms，10 MB PNG 冷解码翻页 31.5–40.0 ms（< 100 ms）；GIF 播放 12.27 fps（80 ms/帧，目标 12.5 fps，无掉帧）；空闲 RSS 77.8 MB |
-| 17 | ✅ | zip 解压后 `--version` 输出 `biuviewer 0.2.0`，`Info.plist` 通过 `plutil -lint`；本机产物为 x86_64，universal 合并未在本地验证 |
+| 17 | ✅ | zip 解压后 `--version` 输出 `biuviewer 0.2.0`，`Info.plist` 通过 `plutil -lint`；本机产物为 x86_64，universal 合并未在本地验证（2026-12-12 已补验，见下） |
 
 - **0.2.0 新能力**：HEIC/AVIF 打开与缩略图 ✅；GIF 暂停/继续/逐帧 ✅；空文件夹时机 ✅（启动空目录显示欢迎页、无提示条，手动选择空目录后居中提示）；配置持久化 ✅（修复见下）。
 - **发现并修复的缺陷：旧配置与窗口尺寸每次重启增长 32 pt**。复现：`config.txt` 写 `window_width=960`、`window_height=640` → 启动后窗口 960×672（含标题栏）→ 关闭时写回 672 → 再启动为 960×704 → 关闭写回 704 → 再启动 960×736，x/y 始终为 80/60。根因：`crates/biuviewer-ui/src/viewer_app.rs:1446-1448` 在 `on_window_should_close` 中保存 `window.window_bounds().get_bounds()`，GPUI 的 macOS 后端 `bounds()` 返回 `NSWindow.frame()`（含标题栏）；而 `crates/biuviewer/src/app.rs:64-67` 把该值作为 `WindowBounds::Windowed` 交回 GPUI，后者用 `initWithContentRect:` 按**内容区域**创建窗口，于是每轮多出一个标题栏高度。修复：保存时位置仍取 frame 原点，尺寸改用 `window.viewport_size()`（内容区域）。复验（新产物）：`height=640` 启动为 960×672 → 关闭后配置仍为 640 → 连续两次重启窗口均为 960×672；`scale_mode=actual`、`show_thumbnails=false` 同时恢复正确。旧配置兼容：新增 `CONFIG_VERSION = 2`（宽高记为内容尺寸，v1 记为含标题栏的 frame）与 `window_size_is_frame` 标记；启动时若读到无版本号的旧配置，按「frame − 实际内缩」一次性缩减内容区域。复验：写入旧格式（无 `config_version`、`height=672`）→ 窗口 960×672（不再变 704）→ 关闭后配置写为 `config_version=2`、`height=640` → 再启动仍为 960×672。
-- **边界**：键鼠与拖拽为合成事件，虽经 `NSDragging` 完整链路验证，仍不等于真人操作；滚动缩放/触控板手势未覆盖；仅在 Intel 机器上运行，Apple Silicon 未测。
+- **边界**：键鼠与拖拽为合成事件，虽经 `NSDragging` 完整链路验证，仍不等于真人操作；滚动缩放/触控板手势未覆盖；仅在 Intel 机器上运行；Apple Silicon 未实机运行（arm64 切片静态校验见下）。
+
+## macOS universal / arm64 补充校验（0.2.0，2026-12-12）
+
+- **目的**：补齐上表第 17 项“本机为 x86_64、universal 合并未验证”的缺口。本机仍是 Intel（i7-9750H，macOS 26.5.1），无法执行 arm64 切片，因此只做构建、架构与签名静态校验。
+- **源码与命令**：HEAD `683e3b0`，构建时工作区干净。参照 `.github/workflows/release.yml` 的 macOS 产物结构重建：x86_64 用宿主目标 `cargo build --release --locked`（本机即 x86_64），arm64 用 `cargo build --release --locked --target aarch64-apple-darwin`，再 `lipo -create` 合并，最后 `./scripts/bundle-macos.sh`。
+- **结果**：
+  - `lipo -info` 输出 `x86_64 arm64`；`file` 识别为 universal binary；`lipo -verify_arch x86_64 arm64` 通过。
+  - 两个切片均为 Mach-O 64-bit：x86_64 16,820,752 B，arm64 15,398,576 B；合并后 32,241,328 B。
+  - arm64 切片 `LC_BUILD_VERSION` 的 `minos` 为 11.0（Apple Silicon 最低版本），依赖仅系统框架；`codesign -dvvv` 显示 `Signature=adhoc`、`linker-signed`，单独抽出后 `codesign --verify --strict` 通过。
+  - universal 内两个切片与构建产物逐字节一致（x86_64 SHA256 `14fc710f6068f896daefe9ae663c21308145e0ac6abe9b193821df8666d57fc3`，arm64 `b532238b61f8202181514cae59f722f2b524a3796e61dd41eada7d74270e80e3`），lipo 未破坏签名。
+  - `Contents/MacOS/BiuViewer --version` → `biuviewer 0.2.0`（本机执行 x86_64 切片）；`plutil -lint Info.plist` 通过。
+  - 本地产物：`target/bundle/BiuViewer-v0.2.0-macOS-universal.zip`，14,574,815 B，SHA256 `72cd9839630f74709fb6b1d35bdfece4c6f89ab49508d8965b87fb16d1aa974b`。
+- **签名现状**：arm64 切片由链接器自动做 ad-hoc 签名（单独抽出可 `codesign --verify --strict` 通过）；整个 `.app` 未做 Developer ID 签名/公证，x86_64 切片无签名，所以 `codesign --verify --all-architectures` 对 universal 整体会报 x86_64 未签名。这与 README 的“未做代码签名”一致；Gatekeeper 仍会把整个 `.app` 当作未签名应用，首次打开需右键「打开」或 `xattr -cr`。
+- **限制**：未在 Apple Silicon 实机启动、翻页或打开 HEIC；以上仅是构建/架构/签名的静态证据。正式 v0.2.0 CI 产物发布后，仍建议借 Apple Silicon 跑一轮启动 + 翻页 + HEIC，并用 `lipo -info` 复核。
 
 ## Windows 实机验收（0.2.0，2026-12-12）
 
