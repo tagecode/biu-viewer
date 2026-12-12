@@ -13,7 +13,7 @@
 
 ## 0.2.0 验收状态（2026-12-12 更新）
 
-0.2.0 尚未打 tag；当前验收对象是本地 release 构建，不是正式发布包。
+0.2.0 的正式产物由 `v0.2.0` tag 触发 Release workflow 生成；文中本地 SHA256 仅用于验收追溯，发布包完整性以 Release 的 `checksums.txt` 为准。
 
 | 平台 | 0.2.0 状态 | 说明 |
 | :--- | :--- | :--- |
@@ -170,7 +170,7 @@ Windows `v0.1.2` 上同样三种场景：截断 PNG 与 `icacls` 拒绝访问的
 ## Windows 实机验收（0.2.0，2026-12-12）
 
 - **环境**：Windows 10 专业版 22H2（19045），Xeon E5-2678 v3 / 31.9 GB，AMD Radeon RX 580 2048SP（驱动 31.0.12027.9001），1920×1080、100% 缩放、96 DPI，真实登录桌面。
-- **产物**：本地 `cargo build --release -p biuviewer`（HEAD `683e3b0`）后由 `scripts/bundle-windows.sh` 生成的 `target/bundle/BiuViewer-v0.2.0-windows-x64.zip`，8,235,051 B，SHA256 `9e34e829c1593fe40ba16db9c5d0df74abd01dcf8a3bf3fd37fb72af4cdf0d69`；`--version` 输出 `biuviewer 0.2.0`，`biuviewer.exe` 为 PE32+ GUI 子系统（启动不弹控制台）。仓库未打 `v0.2.0` tag，`checksums.txt` 由发布 CI 生成，本地包未附校验文件。
+- **产物**：本地 `cargo build --release -p biuviewer`（HEAD `683e3b0`）后由 `scripts/bundle-windows.sh` 生成的 `target/bundle/BiuViewer-v0.2.0-windows-x64.zip`，8,235,051 B，SHA256 `9e34e829c1593fe40ba16db9c5d0df74abd01dcf8a3bf3fd37fb72af4cdf0d69`；`--version` 输出 `biuviewer 0.2.0`，`biuviewer.exe` 为 PE32+ GUI 子系统（启动不弹控制台）。以上为本地验收产物；正式发布包由 `v0.2.0` tag 触发 CI 生成，SHA256 以 Release 的 `checksums.txt` 为准。
 - **方法**：`keybd_event`/`mouse_event` 注入键鼠，UI Automation 操作文件对话框（`Ctrl+L` 填路径后点「选择文件夹」），原生 `ole32!DoDragDrop` 注入拖放；判定用窗口客户区截图 + Windows.Media.Ocr（zh-Hans-CN）+ 像素统计（亮像素包围盒、四角颜色、帧差）；内存用 `WorkingSet64`；帧级耗时用应用内 `BIUVIEWER_PERF_LOG=1` 插桩（`frame` / `image-ready` / `input-to-frame`，与 macOS 同一套打点）。
 - **结果**：
 
@@ -217,7 +217,7 @@ Windows `v0.1.2` 上同样三种场景：截断 PNG 与 `icacls` 拒绝访问的
 ## Linux 实机验收（0.2.0，2026-12-12）
 
 - **环境**：Ubuntu 22.04.5 LTS（glibc 2.35，内核 6.8.0-149-generic），GNOME 42.9 Wayland 会话（真实登录桌面），Xwayland `:0`，1280×753；VirtualBox 虚拟机（VMware SVGA II 显示适配器），2 vCPU / 8 GB 内存；无硬件 Vulkan，wgpu 选中 **llvmpipe（LLVM 15.0.7）软件 Vulkan**（应用日志确认）；已安装 Noto Sans/Serif CJK，中文与 `◀ ▶ ↺ ↻ ⇋ ⇅ −` 等符号正常渲染。Wayland 轮使用原生 Wayland 后端 + GPUI 客户端装饰（CSD）：日志显示 `Server-side decorations requested, but the Wayland server does not support them. Falling back to client-side decorations.`，窗口内容含 CSD 标题栏，可见内容比逻辑视口少 42 px。
-- **产物**：本地 `cargo build --release -p biuviewer` 得到 `target/release/biuviewer`（35,811,664 B，SHA256 `229d60b1dd8aaa9239d8754c6b583a84453e658c4d4bdce17b99da4941f81cbc`）；`scripts/bundle-linux.sh` 生成 `target/bundle/BiuViewer-v0.2.0-linux-x86_64.tar.gz`（15,133,043 B，SHA256 `091535a5fe206e29c03ecb39c53b18dad144bc0a8f03ffdc9b11fea72be8e99b`）；解压后 `PREFIX=/tmp/biu-prefix ./install.sh` 安装成功，`--version` 输出 `biuviewer 0.2.0`，`readelf -V` 最高需求 `GLIBC_2.35`，`ldd` 无缺失，tar 内二进制、安装后二进制与 release 产物的 SHA256 一致；`.desktop` 的 `MimeType` 含 `image/heic;image/heif;image/avif`。仓库未打 `v0.2.0` tag，以上为本地构建产物。
+- **产物**：本地 `cargo build --release -p biuviewer` 得到 `target/release/biuviewer`（35,811,664 B，SHA256 `229d60b1dd8aaa9239d8754c6b583a84453e658c4d4bdce17b99da4941f81cbc`）；`scripts/bundle-linux.sh` 生成 `target/bundle/BiuViewer-v0.2.0-linux-x86_64.tar.gz`（15,133,043 B，SHA256 `091535a5fe206e29c03ecb39c53b18dad144bc0a8f03ffdc9b11fea72be8e99b`）；解压后 `PREFIX=/tmp/biu-prefix ./install.sh` 安装成功，`--version` 输出 `biuviewer 0.2.0`，`readelf -V` 最高需求 `GLIBC_2.35`，`ldd` 无缺失，tar 内二进制、安装后二进制与 release 产物的 SHA256 一致；`.desktop` 的 `MimeType` 含 `image/heic;image/heif;image/avif`。以上为本地验收产物；正式发布包由 `v0.2.0` tag 触发 CI 生成，SHA256 以 Release 的 `checksums.txt` 为准。
 - **方法**：X11 轮强制 X11 后端（`env -u WAYLAND_DISPLAY DISPLAY=:0`），窗口级 `xwd` 截图 + `xdotool` XTEST 注入键鼠，用 `xwininfo`/`xprop` 读取窗口几何与 `_NET_WM_STATE`，判定基于像素差、区域包围盒与几何；Wayland 轮用 Mutter RemoteDesktop 注入键鼠（键盘 evdev keycode、左键 `evdev 272`，指针先相对归零再定位），用 Mutter ScreenCast → PipeWire → GStreamer 采集整屏 1280×753，窗口与控件由截图分析定位；两轮的 xdg portal 文件对话框均用鼠标导航（Wayland 轮用 `Ctrl+L` 输入路径后确认）。帧级耗时用应用内 `BIUVIEWER_PERF_LOG=1` 的 `frame` / `image-ready` / `input-to-frame` 打点（与 macOS/Windows 同一套），内存用 `/proc/<pid>/status` 的 VmRSS。
 - **证据**：`target/accept-linux/x11/`（X11 轮逐项截图/文本）、`target/accept-linux/wayland/`（Wayland 轮整屏 `*_full.png` 与裁剪截图）、`target/accept-linux/logs/`（应用 stdout/stderr 日志）；逐项机读结果分别为两目录下的 `results.json`，构建与打包校验见 `target/accept-linux/build-report.md`。
 - **结果（X11 轮 / Wayland 轮）**：X11 17 项中 14 PASS、2 PARTIAL（第 12、16 项，软件渲染限制）、1 项环境阻塞（第 2 项拖拽源不可用）；Wayland 17 项中 15 PASS、2 PARTIAL（第 12 项 GIF 帧率、第 15 项 RSS 含 llvmpipe 软件渲染缓冲，均为环境/口径限制）。两轮均未见崩溃；Wayland 0.2.0 新增能力 3/3 通过（HEIC/AVIF、配置持久化、空文件夹提示）。
@@ -339,4 +339,4 @@ macOS 上已验证主流程（打开 → 缩略图 → 翻页 → 缩放/平移/
 
 Windows 在 `v0.1.2` 的 Release 产物上 17 项全部通过（帧率一项与 macOS 相同，仍需人工感受）。除缩略图条与翻页由 v0.1.1 先行验证外，其余项目均由自动化脚本复核：对话框经 UI Automation、拖拽经原生 OLE、格式/EXIF/GIF/错误提示/内存与性能经截图像素与进程采样判定；平台特有检查（SmartScreen、125%/150% 缩放、中文与空格路径）沿用 v0.1.1 的结论。Linux 于 2026-11-09 首次冒烟失败：v0.1.2 产物硬依赖 `GLIBC_2.43`，在 Ubuntu 22.04 上无法启动（根因与修复见「Linux 冒烟」）；修复构建环境后，v0.1.3 于 2026-11-10 复测通过第 17 项——Ubuntu 22.04 上产物完整、`--version` 正常、WSLg 下 GUI 启动并稳定运行。Linux 其余 16 项仍需在真实桌面（X11 与 Wayland 各一轮）执行，MVP 的「三平台验收」条件尚未完全成立（0.2.0 已于 2026-12-12 完成 Linux 两轮实机验收，见「Linux 实机验收（0.2.0）」）。
 
-0.2.0 的候选版本状态见文首「0.2.0 验收状态」：macOS 与 Windows 均已完成实机验收（各 17/17，含性能补测），Linux 也于 2026-12-12 在 Ubuntu 22.04.5 GNOME 42.9 桌面完成 X11 与 Wayland 两轮实机验收。macOS 上发现的「窗口尺寸每次重启增长 32 pt」已定位根因并修复，旧配置的一次性尺寸偏移也通过 `CONFIG_VERSION = 2` + 启动迁移解决，重新打包后均复验通过。Windows 0.2.0 结果与 macOS 一致：翻页 6.2–16.9 ms、10 MB 解码 13.3 ms、空闲 81–99 MB；12 MP 冷解码 130.5 ms（macOS 130.3 ms）属解码上限，已记入附注。Linux 两轮结果：X11 轮 14 PASS / 2 PARTIAL（第 12 项 GIF 帧率 252.6–349.8 ms/帧、第 16 项启动到首图 3.93 s）/ 1 环境阻塞（第 2 项本机 X11 拖拽源不可用）；Wayland 轮 15 PASS / 2 PARTIAL（第 12 项 GIF 帧率中位 472.56 ms、第 15 项 RSS 含 llvmpipe 软件渲染缓冲），原生 DnD、全屏与 0.2.0 的 HEIC/AVIF、配置持久化、空文件夹提示均通过。未达项均由软件渲染/合成事件/环境造成，未见崩溃或功能缺失。0.2.0 剩余工作：在带真实 GPU 的 Linux 桌面复测帧率/首图类指标，人工复测 X11 拖拽与滚轮缩放/触控板手势。
+0.2.0 的发布状态见文首「0.2.0 验收状态」：macOS 与 Windows 均已完成实机验收（各 17/17，含性能补测），Linux 也于 2026-12-12 在 Ubuntu 22.04.5 GNOME 42.9 桌面完成 X11 与 Wayland 两轮实机验收。macOS 上发现的「窗口尺寸每次重启增长 32 pt」已定位根因并修复，旧配置的一次性尺寸偏移也通过 `CONFIG_VERSION = 2` + 启动迁移解决，重新打包后均复验通过。Windows 0.2.0 结果与 macOS 一致：翻页 6.2–16.9 ms、10 MB 解码 13.3 ms、空闲 81–99 MB；12 MP 冷解码 130.5 ms（macOS 130.3 ms）属解码上限，已记入附注。Linux 两轮结果：X11 轮 14 PASS / 2 PARTIAL（第 12 项 GIF 帧率 252.6–349.8 ms/帧、第 16 项启动到首图 3.93 s）/ 1 环境阻塞（第 2 项本机 X11 拖拽源不可用）；Wayland 轮 15 PASS / 2 PARTIAL（第 12 项 GIF 帧率中位 472.56 ms、第 15 项 RSS 含 llvmpipe 软件渲染缓冲），原生 DnD、全屏与 0.2.0 的 HEIC/AVIF、配置持久化、空文件夹提示均通过。未达项均由软件渲染/合成事件/环境造成，未见崩溃或功能缺失。0.2.0 发布后建议：在带真实 GPU 的 Linux 桌面复测帧率/首图类指标，人工复测 X11 拖拽与滚轮缩放/触控板手势。

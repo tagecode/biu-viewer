@@ -56,6 +56,7 @@ jobs:
             target/aarch64-apple-darwin/release/biuviewer \
             -output target/release/biuviewer
           lipo -info target/release/biuviewer
+          lipo target/release/biuviewer -verify_arch x86_64 arm64
 
       - name: Bundle .app
         run: ./scripts/bundle-macos.sh
