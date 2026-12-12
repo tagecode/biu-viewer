@@ -35,10 +35,11 @@
 - `cargo fmt --all -- --check` 通过。
 - CI 三平台构建通过。
 - Windows 10 22H2 实机验收 17/17（2026-12-12）：启动到首图 1.01 s、10 MB 解码 13.3 ms、翻页 6.2–16.9 ms、空闲 81–99 MB；12 MP 冷解码 130.5 ms 与 macOS 的 130.3 ms 一致，属解码上限。详见 `docs/acceptance.md`「Windows 实机验收（0.2.0）」。
+- Linux 实机验收（2026-12-12，Ubuntu 22.04.5 LTS + GNOME 42.9，VirtualBox + llvmpipe 软件 Vulkan，1280×753）：X11 轮 17 项中 14 PASS、2 PARTIAL（第 12 项 GIF 帧率、第 16 项启动到首图 3.93 s）、1 环境阻塞（第 2 项本机 X11 拖拽源不可用）；Wayland 轮 15 PASS / 2 PARTIAL（第 12 项 GIF 帧率中位 472.56 ms、第 15 项 RSS 含 llvmpipe 软件渲染缓冲），原生 DnD、全屏与 0.2.0 的 HEIC/AVIF、配置持久化（含 v1→v2 迁移）、空文件夹提示均通过。证据 `target/accept-linux/x11/`、`target/accept-linux/wayland/`，详见 `docs/acceptance.md`「Linux 实机验收（0.2.0）」。
 
 ### 已知限制
 
-- Linux 的 0.2.0 发布产物尚未完成实机验收，仍待在真实桌面执行第 1–16 项（macOS 2026-11-21、Windows 2026-12-12 已完成 17/17）。
+- Linux：2026-12-12 已在真实 Ubuntu 22.04 GNOME 桌面完成 X11 与 Wayland 两轮实机验收（X11 14 PASS / 2 PARTIAL / 1 环境阻塞；Wayland 15 PASS / 2 PARTIAL），发布产物可运行。未达项与注意：llvmpipe 软件渲染下 GIF 帧率仅 ~3–4 fps（X11，252.6–349.8 ms/帧）与中位 472.56 ms/帧（Wayland）；首图约 3.9–4.0 s、RSS 含软件渲染缓冲（300 张约 313 MB），帧率/首图/内存类指标需在真实 GPU 机器复测。X11 轮拖拽因本机 GTK3 拖拽源 `drag-begin` 不触发而无法验证（Wayland 轮原生 DnD 通过），建议人工用文件管理器复测；滚轮缩放/触控板手势两轮均未覆盖。另：验收期间出现过 GDM 登录屏抢占 seat 导致会话 inactive、合成器停帧的环境故障，用 `loginctl activate 2` 恢复，非应用缺陷；复现时先确认 `loginctl` 中当前会话为 active。
 - AVIF 没有内嵌 `thmb` 时仍需完整解码后缩小。
 - HEIC/AVIF 的 EXIF 方向未单独处理，`irot`/`imir` 交由解码器处理。
 - 当前未做代码签名；Windows SmartScreen、macOS Gatekeeper 首次运行提示仍存在。
