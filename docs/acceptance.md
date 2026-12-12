@@ -13,7 +13,7 @@
 
 ## 0.2.0 验收状态（2026-12-12 更新）
 
-0.2.0 的正式产物由 `v0.2.0` tag 触发 Release workflow 生成；文中本地 SHA256 仅用于验收追溯，发布包完整性以 Release 的 `checksums.txt` 为准。
+0.2.0 的正式产物由 `v0.2.0` tag 触发 Release workflow 生成；文中本地 SHA256 仅用于验收追溯，发布包完整性以 Release 的 `checksums.txt` 为准。Release 已于 2026-12-12 发布，三平台产物的官方 SHA256/架构/GLIBC 静态校验见「发布产物校验 → v0.2.0（2026-12-12）」。
 
 | 平台 | 0.2.0 状态 | 说明 |
 | :--- | :--- | :--- |
@@ -301,6 +301,20 @@ Linux 产物已在 `v0.1.3` 上完成冒烟（见「Linux 复测」）；0.2.0 �
 
 `v0.1.3` 修复 Linux 构建环境：`build-linux` 固定为 Ubuntu 22.04，并新增发布前 glibc 下限检查与 `--version` 冒烟。Linux 产物 `BiuViewer-v0.1.3-linux-x86_64.tar.gz` 的 SHA256 为 `ba84b12874dbb066a0191db964c2acc015e43f46b2e3db83a3323ad5da9b8bf8`，与 `checksums.txt` 一致；`readelf -V` 显示最高需求 `GLIBC_2.35`，在 Ubuntu 22.04 上 `--version` 输出 `biuviewer 0.1.3`（详见「Linux 复测」）。
 
+### v0.2.0（2026-12-12）
+
+`v0.2.0`（tag `d18782f`）由 Release workflow（run `48944087275`）生成，2026-12-12 在 macOS Intel 主机上对 Release 页三个产物做静态校验。`shasum -a 256 -c checksums.txt` 三个文件全部通过，校验和来自 Release 资产 `checksums.txt`。
+
+| 产物 | 大小 | SHA256 | 校验 |
+| :--- | ---: | :--- | :--- |
+| `BiuViewer-v0.2.0-macOS-universal.zip` | 14,568,250 B | `e0757b21a827ca088ea4856bc440401f50eae41f4bfe5eea09ed4043a269dae6` | `lipo -info` = `x86_64 arm64`，`-verify_arch` 通过；app 内 `--version` = 0.2.0，`Info.plist` lint 通过；arm64 切片 `codesign --verify --strict` 通过（ad-hoc/linker-signed），x86_64 切片仍未签名 |
+| `BiuViewer-v0.2.0-windows-x64.zip` | 7,986,669 B | `e725ca9fd98d87bf3a6184d09c716a2f7253ec39389022c025a07c55c377058b` | 解压含 `biuviewer.exe`、`icon.ico`、`README.txt`；exe 21,960,704 B，`PE32+ executable (GUI) x86-64`；CI 仅构建打包，未运行 `--version` |
+| `BiuViewer-v0.2.0-linux-x86_64.tar.gz` | 15,138,368 B | `bb969128460e8464610dda6fcfd7b56ca449a8289c032b7e3f90381795d49323` | tar 含 `bin/biuviewer`（执行位）、`install.sh`、`.desktop`、图标、README；二进制 35,811,920 B，ELF x86-64 stripped，最高 `GLIBC_2.35`；desktop `MimeType` 含 HEIC/HEIF/AVIF；CI 在 Ubuntu 22.04 上运行 `--version` 通过 |
+
+- **macOS**：官方包内主二进制 32,208,400 B（SHA256 `c324f626bcc96cc76d150195859d58b5f155701aec7d368669efebcbc5acd58c`）；本机只执行了 x86_64 切片，arm64 仍缺 Apple Silicon 实机运行。整个 `.app` 未做 Developer ID 签名/公证，Gatekeeper 首次打开仍需右键「打开」或 `xattr -cr`。
+- **Windows**：本机无法运行 PE；`--version` 由「Windows 实机验收（0.2.0）」在本地构建包上验证，不是本次 CI 包。正式包与本地验收包不是同一份二进制。
+- **Linux**：本机无法运行 Linux ELF；`GLIBC_2.35` 上限与 Ubuntu 22.04 构建环境一致；`--version` 由 CI 在 Ubuntu 22.04 上执行。运行验收见「Linux 实机验收（0.2.0）」，该轮使用本地 release 构建 + bundle，不是本次 CI 包。
+
 ## 测试素材
 
 ```bash
@@ -318,7 +332,7 @@ cargo run --release -p biuviewer-decoder --example make_assets -- /tmp/biu-bench
 
 样张由 `make_assets` 用独立实现的 EXIF 变换表生成，并与 `image` crate 的 `apply_orientation` 交叉校验。第 5–8 张经 JPEG 色度子采样后，与第 1 张相比在色块边缘最多相差 21 个色阶（约 6% 像素），属于压缩噪声，肉眼不可分辨。
 
-Windows 自动化复测使用了一份按相同构造生成的等价样张（颜色象限 + 顶部黑条、EXIF 8 方向、7 种格式、1000 张 400×300 渐变图，以及中文/相对路径、损坏/无权限、空目录等场景），个别文件尺寸与 `make_assets` 不同（如 `large-10mb.png` 为 2400×1800）。判定标准是显示尺寸、四角颜色与提示条/错误卡片的存在，不依赖样张的具体随机像素。0.2.0 的 Windows 复测沿用同一套等价样张（`target/accept-020/assets`，`1000-photos` 为 400×300 渐变图，`formats`/`exif` 与 0.1.x 同构造）。0.2.0 的 Windows 复测沿用同一套等价样张（`target/accept-020/assets`，`1000-photos` 为 400×300 渐变图，`formats`/`exif` 与 0.1.x 同构造）。
+Windows 自动化复测使用了一份按相同构造生成的等价样张（颜色象限 + 顶部黑条、EXIF 8 方向、7 种格式、1000 张 400×300 渐变图，以及中文/相对路径、损坏/无权限、空目录等场景），个别文件尺寸与 `make_assets` 不同（如 `large-10mb.png` 为 2400×1800）。判定标准是显示尺寸、四角颜色与提示条/错误卡片的存在，不依赖样张的具体随机像素。0.2.0 的 Windows 复测沿用同一套等价样张（`target/accept-020/assets`，`1000-photos` 为 400×300 渐变图，`formats`/`exif` 与 0.1.x 同构造）。
 
 ## Windows / Linux 复测步骤
 
